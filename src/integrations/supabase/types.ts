@@ -14,16 +14,166 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      predictions: {
+        Row: {
+          age: number
+          ca: number
+          chol: number
+          cp: number
+          created_at: string
+          exang: number
+          fbs: number
+          id: string
+          model_version: string
+          notes: string | null
+          oldpeak: number
+          patient_name: string | null
+          prediction: number
+          restecg: number
+          risk_level: Database["public"]["Enums"]["risk_level"]
+          risk_score: number
+          sex: number
+          slope: number
+          thal: number
+          thalach: number
+          trestbps: number
+          user_id: string
+        }
+        Insert: {
+          age: number
+          ca: number
+          chol: number
+          cp: number
+          created_at?: string
+          exang: number
+          fbs: number
+          id?: string
+          model_version?: string
+          notes?: string | null
+          oldpeak: number
+          patient_name?: string | null
+          prediction: number
+          restecg: number
+          risk_level: Database["public"]["Enums"]["risk_level"]
+          risk_score: number
+          sex: number
+          slope: number
+          thal: number
+          thalach: number
+          trestbps: number
+          user_id: string
+        }
+        Update: {
+          age?: number
+          ca?: number
+          chol?: number
+          cp?: number
+          created_at?: string
+          exang?: number
+          fbs?: number
+          id?: string
+          model_version?: string
+          notes?: string | null
+          oldpeak?: number
+          patient_name?: string | null
+          prediction?: number
+          restecg?: number
+          risk_level?: Database["public"]["Enums"]["risk_level"]
+          risk_score?: number
+          sex?: number
+          slope?: number
+          thal?: number
+          thalach?: number
+          trestbps?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          address: string | null
+          avatar_url: string | null
+          blood_group: string | null
+          created_at: string
+          dob: string | null
+          email: string | null
+          emergency_contact: string | null
+          full_name: string
+          gender: string | null
+          id: string
+          medical_history: string | null
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          avatar_url?: string | null
+          blood_group?: string | null
+          created_at?: string
+          dob?: string | null
+          email?: string | null
+          emergency_contact?: string | null
+          full_name?: string
+          gender?: string | null
+          id: string
+          medical_history?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          avatar_url?: string | null
+          blood_group?: string | null
+          created_at?: string
+          dob?: string | null
+          email?: string | null
+          emergency_contact?: string | null
+          full_name?: string
+          gender?: string | null
+          id?: string
+          medical_history?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "patient" | "doctor" | "admin"
+      risk_level: "low" | "medium" | "high"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +300,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["patient", "doctor", "admin"],
+      risk_level: ["low", "medium", "high"],
+    },
   },
 } as const
