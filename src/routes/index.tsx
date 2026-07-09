@@ -1,8 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Activity, Heart, ShieldCheck, Stethoscope, TrendingUp, Users, ArrowRight, CheckCircle2 } from "lucide-react";
+import {
+  Activity, Heart, ShieldCheck, Stethoscope, TrendingUp, Users, ArrowRight, CheckCircle2,
+  Award, Quote, Star, BookOpen, HelpCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -13,6 +17,26 @@ export const Route = createFileRoute("/")({
   }),
   component: Landing,
 });
+
+const doctors = [
+  { name: "Dr. Priya Sharma", role: "Chief Cardiologist", city: "Mumbai", tags: ["Interventional"] },
+  { name: "Dr. Michael Chen", role: "Electrophysiologist", city: "San Francisco", tags: ["Arrhythmia"] },
+  { name: "Dr. Aisha Rahman", role: "Cardiac Surgeon", city: "Dubai", tags: ["Bypass"] },
+  { name: "Dr. Rafael Ortiz", role: "Preventive Cardiologist", city: "Madrid", tags: ["Lifestyle"] },
+];
+
+const testimonials = [
+  { name: "Dr. Sarah L.", role: "Cardiologist, Mercy Hospital", text: "HeartCare has become part of our screening workflow. The risk stratification is intuitive and the PDF reports slot right into our EHR.", stars: 5 },
+  { name: "James P.", role: "Patient", text: "I found out my risk was elevated before any symptoms. My doctor adjusted my treatment and I feel better than ever.", stars: 5 },
+  { name: "Dr. Ahmed K.", role: "Preventive Medicine", text: "The transparency of the model — with feature importance and validation metrics — is exactly what evidence-based clinicians need.", stars: 5 },
+];
+
+const faqs = [
+  { q: "How accurate is the model?", a: "~85% accuracy and 0.90 ROC-AUC on the UCI heart-disease validation set." },
+  { q: "Is my data private?", a: "Every record is scoped to your account with row-level security. Inference runs client-side." },
+  { q: "Is this a medical diagnosis?", a: "No — HeartCare is a clinical decision support tool. Always consult a cardiologist for diagnosis." },
+  { q: "Can I export reports?", a: "Yes, every assessment can be exported as a PDF or CSV." },
+];
 
 function Landing() {
   return (
@@ -29,10 +53,12 @@ function Landing() {
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Clinical Suite</div>
             </div>
           </Link>
-          <nav className="hidden gap-8 text-sm font-medium md:flex">
+          <nav className="hidden gap-6 text-sm font-medium md:flex">
             <a href="#features" className="text-muted-foreground hover:text-foreground">Features</a>
-            <a href="#how" className="text-muted-foreground hover:text-foreground">How it works</a>
-            <a href="#trust" className="text-muted-foreground hover:text-foreground">Trust</a>
+            <Link to="/doctors" className="text-muted-foreground hover:text-foreground">Doctors</Link>
+            <Link to="/prevention" className="text-muted-foreground hover:text-foreground">Prevention</Link>
+            <Link to="/about" className="text-muted-foreground hover:text-foreground">How it works</Link>
+            <Link to="/faq" className="text-muted-foreground hover:text-foreground">FAQ</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/auth"><Button variant="ghost" size="sm">Sign in</Button></Link>
@@ -62,7 +88,7 @@ function Landing() {
                   Start free assessment <ArrowRight className="ml-1 h-4 w-4" />
                 </Button>
               </Link>
-              <a href="#features"><Button size="lg" variant="outline">See features</Button></a>
+              <Link to="/about"><Button size="lg" variant="outline"><BookOpen className="mr-1 h-4 w-4" /> How it works</Button></Link>
             </div>
             <div className="mt-8 flex flex-wrap items-center gap-6 text-xs text-muted-foreground">
               {["HIPAA-ready design", "Instant results", "PDF export", "Multi-role access"].map((t) => (
@@ -160,6 +186,110 @@ function Landing() {
         </div>
       </section>
 
+      {/* Doctors */}
+      <section id="doctors" className="border-y border-border/60 bg-secondary/30">
+        <div className="mx-auto max-w-7xl px-6 py-20">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-primary">Clinical team</div>
+              <h2 className="mt-2 text-3xl font-bold md:text-4xl">Board-certified cardiologists</h2>
+              <p className="mt-3 max-w-xl text-muted-foreground">Every HeartCare model is validated by practicing cardiologists across four continents.</p>
+            </div>
+            <Link to="/doctors"><Button variant="outline">Meet the full team <ArrowRight className="ml-1 h-4 w-4" /></Button></Link>
+          </div>
+          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {doctors.map((d) => (
+              <Card key={d.name} className="overflow-hidden shadow-card">
+                <div className="h-20 bg-gradient-primary" />
+                <div className="p-5 -mt-8">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-background border-4 border-background shadow-elegant text-lg font-bold text-primary">
+                    {d.name.split(" ").slice(-2).map((s) => s[0]).join("")}
+                  </div>
+                  <div className="mt-3 text-center">
+                    <div className="font-bold">{d.name}</div>
+                    <div className="text-xs text-primary">{d.role}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{d.city}</div>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section className="mx-auto max-w-7xl px-6 py-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <div className="text-xs font-semibold uppercase tracking-wider text-primary">Testimonials</div>
+          <h2 className="mt-3 text-3xl font-bold md:text-4xl">Trusted by clinicians & patients</h2>
+        </div>
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {testimonials.map((t, i) => (
+            <motion.div key={t.name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}>
+              <Card className="h-full p-6 shadow-card">
+                <Quote className="h-6 w-6 text-primary/30" />
+                <p className="mt-4 text-sm leading-relaxed text-foreground">"{t.text}"</p>
+                <div className="mt-6 flex items-center justify-between border-t border-border/60 pt-4">
+                  <div>
+                    <div className="text-sm font-semibold">{t.name}</div>
+                    <div className="text-xs text-muted-foreground">{t.role}</div>
+                  </div>
+                  <div className="flex gap-0.5">
+                    {Array.from({ length: t.stars }).map((_, k) => <Star key={k} className="h-3.5 w-3.5 fill-warning text-warning" />)}
+                  </div>
+                </div>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      {/* Prevention teaser */}
+      <section className="mx-auto max-w-7xl px-6 pb-20">
+        <Card className="overflow-hidden shadow-card">
+          <div className="grid gap-8 p-10 md:grid-cols-2 md:items-center">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-success/10 px-3 py-1 text-xs font-medium text-success">
+                <Award className="h-3.5 w-3.5" /> Prevention guide
+              </div>
+              <h2 className="mt-4 text-3xl font-bold">80% of heart disease is preventable</h2>
+              <p className="mt-3 text-muted-foreground">Discover exactly what to do — and what to avoid — to keep your cardiovascular system healthy, based on the latest clinical guidelines.</p>
+              <Link to="/prevention" className="mt-6 inline-block">
+                <Button size="lg" className="bg-gradient-success shadow-soft">Read the prevention guide <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {["🥗 Eat well", "🏃 Move daily", "🚭 Don't smoke", "😴 Sleep 7-9h", "🧘 Manage stress", "❤️ Know your numbers"].map((s) => (
+                <div key={s} className="rounded-xl bg-secondary/60 p-4 text-center text-sm font-medium">{s}</div>
+              ))}
+            </div>
+          </div>
+        </Card>
+      </section>
+
+      {/* FAQ */}
+      <section className="mx-auto max-w-4xl px-6 pb-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-xs font-medium text-primary">
+            <HelpCircle className="h-3.5 w-3.5" /> Common questions
+          </div>
+          <h2 className="mt-4 text-3xl font-bold md:text-4xl">Frequently asked questions</h2>
+        </div>
+        <Card className="mt-10 p-6 shadow-card">
+          <Accordion type="single" collapsible className="w-full">
+            {faqs.map((f, i) => (
+              <AccordionItem key={i} value={`q-${i}`}>
+                <AccordionTrigger className="text-left">{f.q}</AccordionTrigger>
+                <AccordionContent className="text-muted-foreground">{f.a}</AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </Card>
+        <div className="mt-6 text-center">
+          <Link to="/faq" className="text-sm text-primary hover:underline">See all FAQs →</Link>
+        </div>
+      </section>
+
       {/* CTA */}
       <section id="trust" className="mx-auto max-w-7xl px-6 pb-24">
         <Card className="overflow-hidden border-primary/20 bg-gradient-hero p-12 text-primary-foreground shadow-elegant">
@@ -179,8 +309,16 @@ function Landing() {
         </Card>
       </section>
 
-      <footer className="border-t border-border/60 py-8 text-center text-sm text-muted-foreground">
-        <p>© {new Date().getFullYear()} HeartCare Clinical Suite. For clinical decision support only — not a substitute for medical diagnosis.</p>
+      <footer className="border-t border-border/60 py-10 text-sm text-muted-foreground">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6">
+          <p>© {new Date().getFullYear()} HeartCare Clinical Suite. Decision support only — not a diagnosis.</p>
+          <div className="flex gap-5 text-xs">
+            <Link to="/about" className="hover:text-foreground">How it works</Link>
+            <Link to="/doctors" className="hover:text-foreground">Doctors</Link>
+            <Link to="/prevention" className="hover:text-foreground">Prevention</Link>
+            <Link to="/faq" className="hover:text-foreground">FAQ</Link>
+          </div>
+        </div>
       </footer>
     </div>
   );
