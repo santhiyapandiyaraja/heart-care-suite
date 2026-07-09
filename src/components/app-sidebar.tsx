@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Activity, LayoutDashboard, Heart, History as HistoryIcon, User as UserIcon, LogOut,
+  BarChart3, Settings as SettingsIcon, Shield, Stethoscope,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -9,11 +10,16 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 
-const items = [
+const clinical = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "New Prediction", url: "/prediction", icon: Heart },
   { title: "History", url: "/history", icon: HistoryIcon },
+  { title: "Analytics", url: "/analytics", icon: BarChart3 },
+];
+
+const account = [
   { title: "Profile", url: "/profile", icon: UserIcon },
+  { title: "Settings", url: "/settings", icon: SettingsIcon },
 ];
 
 export function AppSidebar() {
@@ -21,6 +27,30 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { signOut, user, role } = useAuth();
+
+  const roleItems: { title: string; url: string; icon: typeof Shield }[] = [];
+  if (role === "doctor" || role === "admin") roleItems.push({ title: "Doctor", url: "/doctor", icon: Stethoscope });
+  if (role === "admin") roleItems.push({ title: "Admin", url: "/admin", icon: Shield });
+
+  const renderGroup = (label: string, items: { title: string; url: string; icon: typeof LayoutDashboard }[]) => (
+    <SidebarGroup>
+      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {items.map((item) => (
+            <SidebarMenuItem key={item.url}>
+              <SidebarMenuButton asChild isActive={pathname === item.url}>
+                <Link to={item.url} className="flex items-center gap-3">
+                  <item.icon className="h-4 w-4" />
+                  {!collapsed && <span>{item.title}</span>}
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
 
   return (
     <Sidebar collapsible="icon">
@@ -39,26 +69,9 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Clinical</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {items.map((item) => {
-                const active = pathname === item.url;
-                return (
-                  <SidebarMenuItem key={item.url}>
-                    <SidebarMenuButton asChild isActive={active}>
-                      <Link to={item.url} className="flex items-center gap-3">
-                        <item.icon className="h-4 w-4" />
-                        {!collapsed && <span>{item.title}</span>}
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {renderGroup("Clinical", clinical)}
+        {roleItems.length > 0 && renderGroup("Workspace", roleItems)}
+        {renderGroup("Account", account)}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
