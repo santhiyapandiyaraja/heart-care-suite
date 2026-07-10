@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Activity, LayoutDashboard, Heart, History as HistoryIcon, User as UserIcon, LogOut,
-  BarChart3, Settings as SettingsIcon, Shield, Stethoscope,
+  BarChart3, Settings as SettingsIcon, Shield, Stethoscope, Info, GitCompare, ShieldCheck,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -15,11 +15,14 @@ const clinical = [
   { title: "New Prediction", url: "/prediction", icon: Heart },
   { title: "History", url: "/history", icon: HistoryIcon },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Model Comparison", url: "/models", icon: GitCompare },
+  { title: "Prevention", url: "/prevention", icon: ShieldCheck },
 ];
 
 const account = [
   { title: "Profile", url: "/profile", icon: UserIcon },
   { title: "Settings", url: "/settings", icon: SettingsIcon },
+  { title: "About the AI", url: "/about", icon: Info },
 ];
 
 export function AppSidebar() {
