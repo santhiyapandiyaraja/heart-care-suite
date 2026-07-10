@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Activity, Heart, Apple, Dumbbell, Cigarette, Wine, Moon, Smile, Droplet, Check, X, ArrowLeft } from "lucide-react";
+import { Activity, Heart, Apple, Dumbbell, Cigarette, Wine, Moon, Smile, Droplet, Check, X, ArrowLeft, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/prevention")({
   head: () => ({
