@@ -37,9 +37,76 @@ const donts = [
   { i: Smile, t: "Don't skip your medication", d: "BP and cholesterol drugs only work when taken consistently." },
 ];
 
+interface LatestPrediction {
+  risk_level: "low" | "medium" | "high";
+  risk_score: number;
+  trestbps: number; chol: number; fbs: number; exang: number; oldpeak: number; thalach: number; age: number;
+}
+
+const CHECKLIST: Record<"low" | "medium" | "high", { title: string; blurb: string; items: string[] }> = {
+  low: {
+    title: "Maintenance plan — keep the streak",
+    blurb: "Your latest assessment came back low-risk. Lock in the habits that got you there.",
+    items: [
+      "Annual BP, cholesterol and glucose screening",
+      "150 minutes of moderate cardio each week",
+      "Mediterranean-style diet, minimal ultra-processed food",
+      "7–9 hours of consistent sleep",
+      "Reassess with HeartCare every 6 months",
+    ],
+  },
+  medium: {
+    title: "Action plan — reduce moderate risk",
+    blurb: "Moderate risk detected. Book a clinical review and tighten the daily basics.",
+    items: [
+      "Schedule a cardiology consult within 4 weeks",
+      "Home BP monitoring 2× a day for 2 weeks",
+      "Cut sodium below 2 g/day and saturated fat below 10% of calories",
+      "Add 2 strength sessions/week to your cardio routine",
+      "Stop smoking / vaping; cap alcohol to 1 drink/day",
+      "Reassess with HeartCare in 4 weeks",
+    ],
+  },
+  high: {
+    title: "Urgent plan — seek clinical care",
+    blurb: "High risk detected. Do not wait: contact a physician this week.",
+    items: [
+      "Book an urgent cardiology appointment (this week)",
+      "Complete a lipid panel, HbA1c and resting ECG",
+      "Start / continue prescribed BP and statin therapy exactly as directed",
+      "Daily BP + resting HR log to share with your doctor",
+      "Stop smoking today — support via nicotine replacement / counseling",
+      "Call emergency services immediately for chest pain, breathlessness, or fainting",
+    ],
+  },
+};
+
 function Prevention() {
+  const { user } = useAuth();
+  const [latest, setLatest] = useState<LatestPrediction | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.from("predictions")
+      .select("risk_level,risk_score,trestbps,chol,fbs,exang,oldpeak,thalach,age")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(1)
+      .then(({ data }) => setLatest((data?.[0] ?? null) as LatestPrediction | null));
+  }, [user]);
+
+  const plan = latest ? CHECKLIST[latest.risk_level] : null;
+  const flags: string[] = [];
+  if (latest) {
+    if (latest.trestbps >= 140) flags.push("Resting BP is elevated (≥140) — prioritise BP control.");
+    if (latest.chol >= 240) flags.push("Cholesterol is high (≥240) — lipid panel and dietary review.");
+    if (latest.fbs === 1) flags.push("Fasting glucose > 120 mg/dl — screen for diabetes.");
+    if (latest.exang === 1) flags.push("Exercise-induced angina — avoid unsupervised strenuous exertion.");
+    if (latest.oldpeak >= 2) flags.push("Significant ST depression — request further ischemia workup.");
+    if (latest.thalach < 100) flags.push("Low max heart rate — discuss chronotropic response with cardiologist.");
+  }
+
   return (
     <div className="min-h-screen bg-background">
+
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <Link to="/" className="flex items-center gap-2">
