@@ -106,6 +106,7 @@ function Prevention() {
 
   return (
     <div className="min-h-screen bg-background">
+      <SiteHeader />
 
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
