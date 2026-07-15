@@ -36,9 +36,17 @@ function AuthLayout() {
         <div className="flex flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/60 bg-background/85 px-4 backdrop-blur-lg">
             <SidebarTrigger />
+            <nav className="hidden items-center gap-5 text-sm font-medium md:flex">
+              <Link to="/" hash="features" className="text-muted-foreground hover:text-foreground">Features</Link>
+              <Link to="/doctors" className="text-muted-foreground hover:text-foreground">Doctors</Link>
+              <Link to="/prevention" className="text-muted-foreground hover:text-foreground">Prevention</Link>
+              <Link to="/about" className="text-muted-foreground hover:text-foreground">How it works</Link>
+              <Link to="/faq" className="text-muted-foreground hover:text-foreground">FAQ</Link>
+            </nav>
             <div className="flex-1" />
             <div className="text-xs text-muted-foreground">HeartCare Clinical Suite</div>
           </header>
+
           <main className="flex-1 p-4 md:p-8">
             <Outlet />
           </main>
