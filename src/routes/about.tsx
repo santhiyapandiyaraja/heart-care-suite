@@ -229,7 +229,7 @@ function About() {
             <div><span className="font-medium">Training:</span> scikit-learn 1.5, 5-fold cross-validation</div>
             <div><span className="font-medium">Inference:</span> Pure TypeScript in browser (&lt;1ms)</div>
             <div><span className="font-medium">Frontend:</span> React 19 + TanStack Start + Tailwind v4</div>
-            <div><span className="font-medium">Backend:</span> Lovable Cloud (Postgres + RLS + Auth)</div>
+            <div><span className="font-medium">Backend:</span> PostgreSQL with Row-Level Security & Auth</div>
           </div>
           <p className="mt-6 text-xs text-muted-foreground">
             HeartCare is a clinical decision support tool. It does not replace a medical diagnosis — always consult a qualified physician.
