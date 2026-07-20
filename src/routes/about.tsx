@@ -1,3 +1,4 @@
+import { SiteHeader } from "@/components/site-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity, ArrowLeft, Database, Brain, LineChart as LineChartIcon, ShieldCheck, Cpu, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
