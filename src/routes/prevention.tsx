@@ -1,3 +1,4 @@
+import { SiteHeader } from "@/components/site-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Activity, Heart, Apple, Dumbbell, Cigarette, Wine, Moon, Smile, Droplet, Check, X, ArrowLeft, Sparkles } from "lucide-react";

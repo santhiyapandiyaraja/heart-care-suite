@@ -1,3 +1,4 @@
+import { SiteHeader } from "@/components/site-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Activity, ArrowLeft, MapPin, Star, Award } from "lucide-react";
