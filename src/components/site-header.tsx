@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { ShareButton } from "@/components/share-button";
 
 export function SiteHeader() {
   const { user } = useAuth();
@@ -19,6 +21,8 @@ export function SiteHeader() {
         <Link to="/faq" className="text-muted-foreground hover:text-foreground">FAQ</Link>
       </nav>
       <div className="ml-auto flex items-center gap-2">
+        <ThemeToggle />
+        <ShareButton />
         {user ? (
           <Button asChild size="sm"><Link to="/dashboard">Dashboard</Link></Button>
         ) : (

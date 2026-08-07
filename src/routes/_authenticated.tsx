@@ -4,6 +4,8 @@ import { useAuth } from "@/lib/auth-context";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Loader2, Activity } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { ShareButton } from "@/components/share-button";
 
 
 export const Route = createFileRoute("/_authenticated")({
@@ -44,7 +46,9 @@ function AuthLayout() {
               <Link to="/faq" className="text-muted-foreground hover:text-foreground">FAQ</Link>
             </nav>
             <div className="flex-1" />
-            <div className="text-xs text-muted-foreground">HeartCare Clinical Suite</div>
+            <ThemeToggle />
+            <ShareButton />
+            <div className="hidden text-xs text-muted-foreground lg:block">HeartCare Clinical Suite</div>
           </header>
 
           <main className="flex-1 p-4 md:p-8">
