@@ -61,6 +61,8 @@ function Landing() {
             <Link to="/faq" className="text-muted-foreground hover:text-foreground">FAQ</Link>
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <ShareButton />
             <Link to="/auth"><Button variant="ghost" size="sm">Sign in</Button></Link>
             <Link to="/auth" search={{ mode: "register" }}><Button size="sm" className="bg-gradient-primary shadow-soft">Get started</Button></Link>
           </div>
