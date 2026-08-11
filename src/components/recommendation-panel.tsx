@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Volume2, Pause, Play, RotateCcw, Square, Lightbulb } from "lucide-react";
 import type { HeartInput, HeartResult } from "@/lib/heart-model";
 import { buildAdvice, LANGUAGES, type LangCode } from "@/lib/recommendations";
+import { useTextToSpeech } from "@/hooks/use-text-to-speech";
 
 interface Props {
   result: HeartResult;
@@ -13,58 +14,33 @@ interface Props {
   patientName: string;
 }
 
+const LANG_NAMES: Record<string, string> = {
+  en: "English", hi: "Hindi", ta: "Tamil", es: "Spanish", fr: "French",
+};
+
 export function RecommendationPanel({ result, input, patientName }: Props) {
   const [lang, setLang] = useState<LangCode>("en");
-  const [speaking, setSpeaking] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const tts = useTextToSpeech();
 
   const advice = useMemo(
     () => buildAdvice(result.riskLevel, input, patientName, lang),
     [result.riskLevel, input, patientName, lang],
   );
 
-  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+  const locale = LANGUAGES.find((l) => l.code === lang)?.locale ?? "en-US";
+  const langName = LANG_NAMES[lang] ?? lang;
+  const rate = lang === "ta" ? 0.88 : 0.95;
 
+  // stop playback whenever the language changes
   useEffect(() => {
-    return () => { if (supported) window.speechSynthesis.cancel(); };
-  }, [supported]);
+    tts.stop();
+    tts.setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
-  useEffect(() => {
-    if (supported) window.speechSynthesis.cancel();
-    setSpeaking(false);
-    setPaused(false);
-  }, [lang, supported]);
+  const listen = () => tts.speak(advice.spoken, { locale, langName, rate });
 
-  const speak = () => {
-    if (!supported) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(advice.spoken);
-    u.lang = LANGUAGES.find((l) => l.code === lang)?.locale ?? "en-US";
-    u.rate = 0.95;
-    const voice = window.speechSynthesis.getVoices().find((v) => v.lang === u.lang)
-      ?? window.speechSynthesis.getVoices().find((v) => v.lang.startsWith(lang));
-    if (voice) u.voice = voice;
-    u.onend = () => { setSpeaking(false); setPaused(false); };
-    u.onerror = () => { setSpeaking(false); setPaused(false); };
-    utterRef.current = u;
-    window.speechSynthesis.speak(u);
-    setSpeaking(true);
-    setPaused(false);
-  };
-
-  const togglePause = () => {
-    if (!supported) return;
-    if (paused) { window.speechSynthesis.resume(); setPaused(false); }
-    else { window.speechSynthesis.pause(); setPaused(true); }
-  };
-
-  const stop = () => {
-    if (!supported) return;
-    window.speechSynthesis.cancel();
-    setSpeaking(false);
-    setPaused(false);
-  };
+  const voiceMissing = tts.supported && tts.voices.length > 0 && !tts.hasVoiceFor(locale, langName);
 
   return (
     <Card className="p-6 shadow-card">
@@ -107,23 +83,46 @@ export function RecommendationPanel({ result, input, patientName }: Props) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={speak} className="bg-gradient-primary" disabled={!supported}>
+          <Button type="button" onClick={listen} className="bg-gradient-primary" disabled={!tts.supported}>
             <Volume2 className="mr-2 h-4 w-4" /> {advice.listenLabel}
           </Button>
-          <Button type="button" variant="outline" onClick={togglePause} disabled={!supported || !speaking}>
-            {paused ? <Play className="mr-2 h-4 w-4" /> : <Pause className="mr-2 h-4 w-4" />}
-            {paused ? advice.resumeLabel : advice.pauseLabel}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={tts.isPaused ? tts.resume : tts.pause}
+            disabled={!tts.supported || !tts.isSpeaking}
+          >
+            {tts.isPaused ? <Play className="mr-2 h-4 w-4" /> : <Pause className="mr-2 h-4 w-4" />}
+            {tts.isPaused ? advice.resumeLabel : advice.pauseLabel}
           </Button>
-          <Button type="button" variant="outline" onClick={speak} disabled={!supported}>
+          <Button type="button" variant="outline" onClick={listen} disabled={!tts.supported}>
             <RotateCcw className="mr-2 h-4 w-4" /> {advice.replayLabel}
           </Button>
-          <Button type="button" variant="ghost" onClick={stop} disabled={!supported || !speaking}>
+          <Button type="button" variant="ghost" onClick={tts.stop} disabled={!tts.supported || !tts.isSpeaking}>
             <Square className="mr-2 h-4 w-4" /> {advice.stopLabel}
           </Button>
         </div>
       </div>
 
-      {!supported && (
+      {tts.isSpeaking && tts.totalChunks > 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Speaking part {tts.currentChunk} of {tts.totalChunks}
+          {tts.isPaused ? " (paused)" : ""}
+        </p>
+      )}
+
+      {tts.error && (
+        <p className="mt-3 rounded-md border-l-4 border-warning bg-warning/10 p-3 text-xs">{tts.error}</p>
+      )}
+
+      {!tts.error && voiceMissing && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {langName} voice is not available on this device/browser. Please enable a {langName} ({locale}) voice
+          or use the server-side {langName} TTS fallback.
+        </p>
+      )}
+
+      {!tts.supported && (
         <p className="mt-3 text-xs text-muted-foreground">
           Voice playback is not supported in this browser.
         </p>
