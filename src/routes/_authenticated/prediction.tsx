@@ -15,6 +15,7 @@ import {
 } from "@/lib/heart-model";
 import { toast } from "sonner";
 import { exportPredictionPdf } from "@/lib/pdf-export";
+import { RecommendationPanel } from "@/components/recommendation-panel";
 
 export const Route = createFileRoute("/_authenticated/prediction")({
   head: () => ({ meta: [{ title: "New Prediction — HeartCare" }] }),
@@ -221,6 +222,9 @@ function ResultView({ r, onReset }: { r: HeartResult & { input: HeartInput; pati
           Model: logistic regression v1 · trained on Kaggle heart disease dataset · for clinical decision support only.
         </p>
       </Card>
+
+      <RecommendationPanel result={r} input={r.input} patientName={r.patientName} />
+
 
       <div className="flex flex-wrap justify-end gap-3">
         <Button variant="outline" onClick={onReset}><RotateCcw className="mr-2 h-4 w-4" /> New assessment</Button>
