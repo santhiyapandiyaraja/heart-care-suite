@@ -66,6 +66,8 @@ interface SpeakOptions {
   /** Human language name used as a last-resort voice match, e.g. "Tamil" */
   langName?: string;
   rate?: number;
+  /** Friendly, localized message shown when both browser and server TTS fail. */
+  errorMessage?: string;
 }
 
 export function useTextToSpeech() {
@@ -73,6 +75,8 @@ export function useTextToSpeech() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [usingServerVoice, setUsingServerVoice] = useState(false);
   const [currentChunk, setCurrentChunk] = useState(0);
   const [totalChunks, setTotalChunks] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +85,9 @@ export function useTextToSpeech() {
   const idxRef = useRef(0);
   const cancelledRef = useRef(false);
   const mountedRef = useRef(true);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlsRef = useRef<string[]>([]);
+  const audioIdxRef = useRef(0);
 
   useEffect(() => {
     if (!supported) return;
@@ -95,31 +102,47 @@ export function useTextToSpeech() {
     };
   }, [supported]);
 
+  const hasVoiceFor = useCallback(
+    (locale: string, langName?: string) => !!pickVoice(voices, locale, langName),
+    [voices],
+  );
+
+  const teardownAudio = useCallback(() => {
+    const a = audioRef.current;
+    if (a) {
+      a.onended = null;
+      a.onerror = null;
+      a.pause();
+      audioRef.current = null;
+    }
+    audioUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+    audioUrlsRef.current = [];
+    audioIdxRef.current = 0;
+  }, []);
+
+  const stop = useCallback(() => {
+    cancelledRef.current = true;
+    if (supported) window.speechSynthesis.cancel();
+    teardownAudio();
+    chunksRef.current = [];
+    idxRef.current = 0;
+    setIsSpeaking(false);
+    setIsPaused(false);
+    setIsLoading(false);
+    setUsingServerVoice(false);
+    setCurrentChunk(0);
+    setTotalChunks(0);
+  }, [supported, teardownAudio]);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       cancelledRef.current = true;
       if (supported) window.speechSynthesis.cancel();
+      teardownAudio();
     };
-  }, [supported]);
-
-  const hasVoiceFor = useCallback(
-    (locale: string, langName?: string) => !!pickVoice(voices, locale, langName),
-    [voices],
-  );
-
-  const stop = useCallback(() => {
-    if (!supported) return;
-    cancelledRef.current = true;
-    window.speechSynthesis.cancel();
-    chunksRef.current = [];
-    idxRef.current = 0;
-    setIsSpeaking(false);
-    setIsPaused(false);
-    setCurrentChunk(0);
-    setTotalChunks(0);
-  }, [supported]);
+  }, [supported, teardownAudio]);
 
   const speakFrom = useCallback(
     (i: number, opts: SpeakOptions, voice: SpeechSynthesisVoice | null) => {
@@ -155,48 +178,120 @@ export function useTextToSpeech() {
     [],
   );
 
+  /** Play server-generated audio parts back-to-back as one continuous recommendation. */
+  const playServerFrom = useCallback((i: number) => {
+    if (cancelledRef.current || !mountedRef.current) return;
+    const url = audioUrlsRef.current[i];
+    if (!url) {
+      setIsSpeaking(false);
+      setIsPaused(false);
+      setCurrentChunk(0);
+      return;
+    }
+    audioIdxRef.current = i;
+    setCurrentChunk(i + 1);
+    const a = new Audio(url);
+    audioRef.current = a;
+    a.onended = () => {
+      if (cancelledRef.current || !mountedRef.current) return;
+      playServerFrom(i + 1);
+    };
+    a.onerror = () => {
+      if (cancelledRef.current || !mountedRef.current) return;
+      playServerFrom(i + 1);
+    };
+    void a.play().catch(() => {});
+  }, []);
+
+  const speakViaServer = useCallback(
+    async (text: string, opts: SpeakOptions) => {
+      setIsLoading(true);
+      setUsingServerVoice(true);
+      try {
+        const { synthesizeSpeech } = await import("@/lib/tts.functions");
+        const res = await synthesizeSpeech({ data: { text, locale: opts.locale } });
+        if (cancelledRef.current || !mountedRef.current) return;
+        const urls = res.audio.map((b64) => {
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return URL.createObjectURL(new Blob([bytes], { type: res.mimeType }));
+        });
+        audioUrlsRef.current = urls;
+        setTotalChunks(urls.length);
+        setIsLoading(false);
+        setIsSpeaking(true);
+        playServerFrom(0);
+      } catch {
+        if (!mountedRef.current) return;
+        setIsLoading(false);
+        setIsSpeaking(false);
+        setUsingServerVoice(false);
+        setError(opts.errorMessage ?? "The voice service is unavailable right now. Please try again.");
+      }
+    },
+    [playServerFrom],
+  );
+
   const speak = useCallback(
     (text: string, opts: SpeakOptions) => {
       setError(null);
-      if (!supported) {
-        setError("Voice playback is not supported in this browser.");
-        return;
-      }
-      const voice = pickVoice(window.speechSynthesis.getVoices(), opts.locale, opts.langName);
-      if (!voice) {
-        const name = opts.langName ?? opts.locale;
-        setError(
-          `${name} voice is not available on this device/browser. Please enable a ${name} (${opts.locale}) voice or use the server-side ${name} TTS fallback.`,
-        );
-        return;
-      }
-      window.speechSynthesis.cancel();
+      cancelledRef.current = true;
+      if (supported) window.speechSynthesis.cancel();
+      teardownAudio();
       cancelledRef.current = false;
+      setIsPaused(false);
+      setCurrentChunk(0);
+      setTotalChunks(0);
+
+      const voice = supported
+        ? pickVoice(window.speechSynthesis.getVoices(), opts.locale, opts.langName)
+        : null;
+
+      if (!voice) {
+        // No local voice for this language — fall back to server-side neural TTS.
+        setIsSpeaking(false);
+        void speakViaServer(text, opts);
+        return;
+      }
+
+      setUsingServerVoice(false);
       chunksRef.current = chunkText(text);
       idxRef.current = 0;
       setTotalChunks(chunksRef.current.length);
       setIsSpeaking(true);
-      setIsPaused(false);
       // Chrome needs a tick after cancel() before speak()
       window.setTimeout(() => speakFrom(0, opts, voice), 80);
     },
-    [supported, speakFrom],
+    [supported, speakFrom, speakViaServer, teardownAudio],
   );
 
   const pause = useCallback(() => {
+    if (usingServerVoice) {
+      audioRef.current?.pause();
+      setIsPaused(true);
+      return;
+    }
     if (!supported || !isSpeaking) return;
     window.speechSynthesis.pause();
     setIsPaused(true);
-  }, [supported, isSpeaking]);
+  }, [supported, isSpeaking, usingServerVoice]);
 
   const resume = useCallback(() => {
+    if (usingServerVoice) {
+      void audioRef.current?.play().catch(() => {});
+      setIsPaused(false);
+      return;
+    }
     if (!supported) return;
     window.speechSynthesis.resume();
     setIsPaused(false);
-  }, [supported]);
+  }, [supported, usingServerVoice]);
 
   return {
-    supported, voices, isSpeaking, isPaused, currentChunk, totalChunks, error,
+    supported, voices, isSpeaking, isPaused, isLoading, usingServerVoice,
+    currentChunk, totalChunks, error,
     speak, pause, resume, stop, hasVoiceFor, setError,
   };
 }
+
