@@ -69,6 +69,13 @@ function Doctors() {
                     <div className="mt-3 flex flex-wrap justify-center gap-1">
                       {d.tags.map((t) => <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>)}
                     </div>
+                    <div className="mt-4 text-sm font-semibold">Consultation ₹{d.feeInr}</div>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <Button asChild variant="outline" size="sm" className="gap-1.5">
+                        <a href={`tel:${d.phone}`} aria-label={`Call ${d.name}`}><Phone className="h-4 w-4" /> Call</a>
+                      </Button>
+                      <ConsultationDialog doctor={d} />
+                    </div>
                   </div>
                 </div>
               </Card>
