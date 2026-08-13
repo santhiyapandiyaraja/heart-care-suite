@@ -1,10 +1,12 @@
 import { SiteHeader } from "@/components/site-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Activity, ArrowLeft, MapPin, Star, Award } from "lucide-react";
+import { Activity, ArrowLeft, MapPin, Star, Award, Phone } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { CLINIC_TEAM } from "@/lib/clinic-team";
+import { ConsultationDialog } from "@/components/consultation-dialog";
 
 export const Route = createFileRoute("/doctors")({
   head: () => ({
@@ -18,14 +20,7 @@ export const Route = createFileRoute("/doctors")({
   component: Doctors,
 });
 
-const team = [
-  { name: "Dr. Priya Sharma", role: "Chief Cardiologist", exp: "22 yrs", tags: ["Interventional", "Preventive Cardiology"], city: "Mumbai", rating: 4.9 },
-  { name: "Dr. Michael Chen", role: "Electrophysiologist", exp: "17 yrs", tags: ["Arrhythmia", "Pacemakers"], city: "San Francisco", rating: 4.8 },
-  { name: "Dr. Aisha Rahman", role: "Cardiac Surgeon", exp: "19 yrs", tags: ["Bypass", "Valve Repair"], city: "Dubai", rating: 4.9 },
-  { name: "Dr. Rafael Ortiz", role: "Preventive Cardiologist", exp: "14 yrs", tags: ["Lipidology", "Lifestyle"], city: "Madrid", rating: 4.7 },
-  { name: "Dr. Naomi Park", role: "Non-Invasive Cardiologist", exp: "12 yrs", tags: ["Echo", "Nuclear Cardiology"], city: "Seoul", rating: 4.8 },
-  { name: "Dr. Elena Rossi", role: "Heart Failure Specialist", exp: "16 yrs", tags: ["HF", "Transplant"], city: "Milan", rating: 4.9 },
-];
+const team = CLINIC_TEAM;
 
 function Doctors() {
   return (
@@ -73,6 +68,13 @@ function Doctors() {
                     </div>
                     <div className="mt-3 flex flex-wrap justify-center gap-1">
                       {d.tags.map((t) => <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>)}
+                    </div>
+                    <div className="mt-4 text-sm font-semibold">Consultation ₹{d.feeInr}</div>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <Button asChild variant="outline" size="sm" className="gap-1.5">
+                        <a href={`tel:${d.phone}`} aria-label={`Call ${d.name}`}><Phone className="h-4 w-4" /> Call</a>
+                      </Button>
+                      <ConsultationDialog doctor={d} />
                     </div>
                   </div>
                 </div>

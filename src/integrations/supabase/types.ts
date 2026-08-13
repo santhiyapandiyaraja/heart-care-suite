@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      consultations: {
+        Row: {
+          amount_inr: number
+          created_at: string
+          doctor_name: string
+          doctor_phone: string | null
+          doctor_slug: string
+          id: string
+          notes: string | null
+          patient_id: string
+          patient_name: string | null
+          patient_phone: string | null
+          payment_method: string
+          payment_ref: string | null
+          risk_level: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_inr?: number
+          created_at?: string
+          doctor_name: string
+          doctor_phone?: string | null
+          doctor_slug: string
+          id?: string
+          notes?: string | null
+          patient_id: string
+          patient_name?: string | null
+          patient_phone?: string | null
+          payment_method?: string
+          payment_ref?: string | null
+          risk_level?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_inr?: number
+          created_at?: string
+          doctor_name?: string
+          doctor_phone?: string | null
+          doctor_slug?: string
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          patient_name?: string | null
+          patient_phone?: string | null
+          payment_method?: string
+          payment_ref?: string | null
+          risk_level?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       predictions: {
         Row: {
           age: number
