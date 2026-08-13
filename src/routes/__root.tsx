@@ -89,6 +89,7 @@ function RootComponent() {
       <ThemeProvider>
         <AuthProvider>
           <Outlet />
+          <HeartChatbot />
           <Toaster richColors position="top-right" />
         </AuthProvider>
       </ThemeProvider>
