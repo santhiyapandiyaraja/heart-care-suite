@@ -9,6 +9,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth-context";
 import { ThemeProvider } from "../lib/theme-context";
 import { Toaster } from "@/components/ui/sonner";
+import { HeartChatbot } from "@/components/heart-chatbot";
 
 function NotFoundComponent() {
   return (
