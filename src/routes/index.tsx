@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ShareButton } from "@/components/share-button";
+import { EmergencyAssistance } from "@/components/emergency-assistance";
 
 export const Route = createFileRoute("/")({
   head: () => ({
