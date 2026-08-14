@@ -26,6 +26,13 @@ export interface ConsultationView {
 
 const Uuid = z.string().uuid();
 
+/**
+ * The `private` schema (doctor phone numbers, one-time codes) is intentionally
+ * outside the generated Data API types — it is service-role only.
+ */
+type PrivateClient = { schema: (name: string) => any };
+const privateSchema = (client: unknown) => (client as PrivateClient).schema("private");
+
 /* ------------------------------------------------------------------ */
 /* Phone verification                                                  */
 /* ------------------------------------------------------------------ */
@@ -45,7 +52,8 @@ export const requestPhoneVerification = createServerFn({ method: "POST" })
     const codeHash = await rt.hmacSha256Hex(context.userId, code);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { error } = await supabaseAdmin.schema("private").from("phone_otps").upsert({
+    const { error } = await privateSchema(supabaseAdmin)
+      .from("phone_otps").upsert({
       user_id: context.userId,
       phone_e164: phone,
       code_hash: codeHash,
@@ -78,8 +86,7 @@ export const confirmPhoneVerification = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const rt = await import("./heartcare-runtime.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin
-      .schema("private")
+    const { data: row } = await privateSchema(supabaseAdmin)
       .from("phone_otps")
       .select("phone_e164, code_hash, attempts, expires_at")
       .eq("user_id", context.userId)
@@ -93,9 +100,8 @@ export const confirmPhoneVerification = createServerFn({ method: "POST" })
 
     const hash = await rt.hmacSha256Hex(context.userId, data.code);
     if (!rt.timingSafeEqualHex(hash, row.code_hash)) {
-      await supabaseAdmin
-        .schema("private")
-        .from("phone_otps")
+      await privateSchema(supabaseAdmin)
+      .from("phone_otps")
         .update({ attempts: row.attempts + 1 })
         .eq("user_id", context.userId);
       return { ok: false as const, error: "That code is not correct." };
@@ -105,7 +111,8 @@ export const confirmPhoneVerification = createServerFn({ method: "POST" })
       .from("profiles")
       .update({ phone: row.phone_e164, phone_verified: true, phone_verified_at: new Date().toISOString() })
       .eq("id", context.userId);
-    await supabaseAdmin.schema("private").from("phone_otps").delete().eq("user_id", context.userId);
+    await privateSchema(supabaseAdmin)
+      .from("phone_otps").delete().eq("user_id", context.userId);
 
     return { ok: true as const, phone: rt.maskPhone(row.phone_e164) };
   });
@@ -318,8 +325,7 @@ export const startConsultationCall = createServerFn({ method: "POST" })
       return { ok: true as const, sessionId: session.id };
     }
 
-    const { data: contact } = await supabaseAdmin
-      .schema("private")
+    const { data: contact } = await privateSchema(supabaseAdmin)
       .from("doctor_contacts")
       .select("phone_e164, verified")
       .eq("doctor_id", session.doctor_id)
@@ -465,15 +471,12 @@ export const startDoctorCallback = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const rt = await import("./heartcare-runtime.server");
-    const { data: isDoctor } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "doctor",
-    } as never);
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    } as never);
-    if (!isDoctor && !isAdmin) return { ok: false as const, error: "Not allowed." };
+    const { data: roles } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId);
+    const allowed = (roles ?? []).some((r) => r.role === "doctor" || r.role === "admin");
+    if (!allowed) return { ok: false as const, error: "Not allowed." };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: patient } = await supabaseAdmin
@@ -496,8 +499,7 @@ export const startDoctorCallback = createServerFn({ method: "POST" })
       return { ok: true as const, mode: "test" as const, message: "Test mode: a real call was not placed." };
     }
 
-    const { data: contact } = await supabaseAdmin
-      .schema("private")
+    const { data: contact } = await privateSchema(supabaseAdmin)
       .from("doctor_contacts")
       .select("phone_e164, verified")
       .eq("doctor_id", doctor.id)
