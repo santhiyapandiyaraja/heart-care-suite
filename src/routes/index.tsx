@@ -314,6 +314,8 @@ function Landing() {
         </Card>
       </section>
 
+      <EmergencyAssistance />
+
       <footer className="border-t border-border/60 py-10 text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6">
           <p>© {new Date().getFullYear()} HeartCare Clinical Suite. Decision support only — not a diagnosis.</p>
