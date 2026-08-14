@@ -61,7 +61,7 @@ export const findNearbyFacilities = createServerFn({ method: "POST" })
       const origin = { lat: data.latitude, lon: data.longitude };
 
       const facilities = (json.elements ?? [])
-        .map((el) => {
+        .map((el): NearbyFacility | null => {
           const lat = el.lat ?? el.center?.lat;
           const lon = el.lon ?? el.center?.lon;
           if (lat === undefined || lon === undefined) return null;
@@ -78,7 +78,7 @@ export const findNearbyFacilities = createServerFn({ method: "POST" })
             latitude: lat,
             longitude: lon,
             address: address || null,
-          } satisfies NearbyFacility;
+          };
         })
         .filter((f): f is NearbyFacility => f !== null)
         .sort((a, b) => a.distanceKm - b.distanceKm)
