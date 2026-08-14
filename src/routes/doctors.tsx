@@ -1,12 +1,13 @@
 import { SiteHeader } from "@/components/site-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Activity, ArrowLeft, MapPin, Star, Award, Phone } from "lucide-react";
+import { Activity, ArrowLeft, MapPin, Star, Award } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CLINIC_TEAM } from "@/lib/clinic-team";
 import { ConsultationDialog } from "@/components/consultation-dialog";
+import { CallDoctorDialog } from "@/components/call-doctor-dialog";
 
 export const Route = createFileRoute("/doctors")({
   head: () => ({
@@ -71,9 +72,7 @@ function Doctors() {
                     </div>
                     <div className="mt-4 text-sm font-semibold">Consultation ₹{d.feeInr}</div>
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      <Button asChild variant="outline" size="sm" className="gap-1.5">
-                        <a href={`tel:${d.phone}`} aria-label={`Call ${d.name}`}><Phone className="h-4 w-4" /> Call</a>
-                      </Button>
+                      <CallDoctorDialog slug={d.slug} doctorName={d.name} />
                       <ConsultationDialog doctor={d} />
                     </div>
                   </div>

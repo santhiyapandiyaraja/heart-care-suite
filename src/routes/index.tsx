@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ShareButton } from "@/components/share-button";
+import { EmergencyAssistance } from "@/components/emergency-assistance";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -312,6 +313,8 @@ function Landing() {
           </div>
         </Card>
       </section>
+
+      <EmergencyAssistance />
 
       <footer className="border-t border-border/60 py-10 text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6">

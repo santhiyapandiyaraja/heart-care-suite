@@ -14,6 +14,86 @@ export type Database = {
   }
   public: {
     Tables: {
+      consultation_sessions: {
+        Row: {
+          amount_inr: number
+          call_duration_seconds: number | null
+          call_id: string | null
+          call_status: string
+          created_at: string
+          doctor_id: string
+          doctor_name: string
+          duration_minutes: number
+          ended_at: string | null
+          expires_at: string | null
+          failure_reason: string | null
+          id: string
+          mode: string
+          patient_id: string
+          payment_id: string | null
+          payment_order_id: string | null
+          payment_provider: string
+          payment_status: string
+          started_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_inr: number
+          call_duration_seconds?: number | null
+          call_id?: string | null
+          call_status?: string
+          created_at?: string
+          doctor_id: string
+          doctor_name: string
+          duration_minutes: number
+          ended_at?: string | null
+          expires_at?: string | null
+          failure_reason?: string | null
+          id?: string
+          mode?: string
+          patient_id: string
+          payment_id?: string | null
+          payment_order_id?: string | null
+          payment_provider?: string
+          payment_status?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_inr?: number
+          call_duration_seconds?: number | null
+          call_id?: string | null
+          call_status?: string
+          created_at?: string
+          doctor_id?: string
+          doctor_name?: string
+          duration_minutes?: number
+          ended_at?: string | null
+          expires_at?: string | null
+          failure_reason?: string | null
+          id?: string
+          mode?: string
+          patient_id?: string
+          payment_id?: string | null
+          payment_order_id?: string | null
+          payment_provider?: string
+          payment_status?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consultation_sessions_doctor_id_fkey"
+            columns: ["doctor_id"]
+            isOneToOne: false
+            referencedRelation: "doctors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       consultations: {
         Row: {
           amount_inr: number
@@ -65,6 +145,108 @@ export type Database = {
           risk_level?: string | null
           status?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      doctors: {
+        Row: {
+          active: boolean
+          city: string | null
+          created_at: string
+          exp: string | null
+          fee_appointment_inr: number
+          fee_call_15_inr: number
+          fee_call_30_inr: number
+          id: string
+          name: string
+          phone_verified: boolean
+          rating: number
+          role: string
+          slug: string
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          city?: string | null
+          created_at?: string
+          exp?: string | null
+          fee_appointment_inr?: number
+          fee_call_15_inr?: number
+          fee_call_30_inr?: number
+          id?: string
+          name: string
+          phone_verified?: boolean
+          rating?: number
+          role?: string
+          slug: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          city?: string | null
+          created_at?: string
+          exp?: string | null
+          fee_appointment_inr?: number
+          fee_call_15_inr?: number
+          fee_call_30_inr?: number
+          id?: string
+          name?: string
+          phone_verified?: boolean
+          rating?: number
+          role?: string
+          slug?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      emergency_events: {
+        Row: {
+          contact_status: string
+          created_at: string
+          facility_distance_km: number | null
+          facility_id: string | null
+          facility_name: string | null
+          facility_phone: string | null
+          id: string
+          latitude: number | null
+          location_label: string | null
+          longitude: number | null
+          notification_status: string
+          patient_id: string
+          resolved_at: string | null
+        }
+        Insert: {
+          contact_status?: string
+          created_at?: string
+          facility_distance_km?: number | null
+          facility_id?: string | null
+          facility_name?: string | null
+          facility_phone?: string | null
+          id?: string
+          latitude?: number | null
+          location_label?: string | null
+          longitude?: number | null
+          notification_status?: string
+          patient_id: string
+          resolved_at?: string | null
+        }
+        Update: {
+          contact_status?: string
+          created_at?: string
+          facility_distance_km?: number | null
+          facility_id?: string | null
+          facility_name?: string | null
+          facility_phone?: string | null
+          id?: string
+          latitude?: number | null
+          location_label?: string | null
+          longitude?: number | null
+          notification_status?: string
+          patient_id?: string
+          resolved_at?: string | null
         }
         Relationships: []
       }
@@ -157,6 +339,8 @@ export type Database = {
           id: string
           medical_history: string | null
           phone: string | null
+          phone_verified: boolean
+          phone_verified_at: string | null
           updated_at: string
         }
         Insert: {
@@ -172,6 +356,8 @@ export type Database = {
           id: string
           medical_history?: string | null
           phone?: string | null
+          phone_verified?: boolean
+          phone_verified_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -187,6 +373,8 @@ export type Database = {
           id?: string
           medical_history?: string | null
           phone?: string | null
+          phone_verified?: boolean
+          phone_verified_at?: string | null
           updated_at?: string
         }
         Relationships: []
