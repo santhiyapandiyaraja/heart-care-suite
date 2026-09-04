@@ -26,10 +26,7 @@ export interface ConsultationView {
 
 const Uuid = z.string().uuid();
 
-/**
- * The `private` schema (doctor phone numbers, one-time codes) is intentionally
- * outside the generated Data API types — it is service-role only.
- */
+/** Doctor phone numbers remain server-only in the private schema. */
 type PrivateClient = { schema: (name: string) => any };
 const privateSchema = (client: unknown) => (client as PrivateClient).schema("private");
 
@@ -46,32 +43,53 @@ export const requestPhoneVerification = createServerFn({ method: "POST" })
     const rt = await import("./heartcare-runtime.server");
     const phone = rt.normalisePhone(data.phone);
     if (!phone) {
-      return { ok: false as const, error: "Enter a valid phone number, e.g. +919876543210." };
+      return { ok: false as const, error: "Invalid mobile number. Enter a 10-digit Indian number or +91XXXXXXXXXX." };
     }
+
+    const mode = rt.resolveMode();
+    if (mode === "real" && !rt.readExotelConfig()) {
+      return { ok: false as const, error: "Phone verification service is not configured yet." };
+    }
+
+    const { data: existing } = await context.supabase
+      .from("phone_verifications")
+      .select("last_sent_at")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const lastSentAt = existing?.last_sent_at ? new Date(existing.last_sent_at).getTime() : 0;
+    const waitSeconds = Math.ceil((lastSentAt + 30_000 - Date.now()) / 1000);
+    if (waitSeconds > 0) {
+      return { ok: false as const, error: `Please wait ${waitSeconds} seconds before requesting another code.` };
+    }
+
     const code = String(Math.floor(100000 + Math.random() * 900000));
     const codeHash = await rt.hmacSha256Hex(context.userId, code);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { error } = await privateSchema(supabaseAdmin)
-      .from("phone_otps").upsert({
+    const { error } = await context.supabase.from("phone_verifications").upsert({
       user_id: context.userId,
       phone_e164: phone,
       code_hash: codeHash,
       attempts: 0,
       expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      last_sent_at: new Date().toISOString(),
     });
     if (error) {
-      console.error("otp store failed", error);
-      return { ok: false as const, error: "Could not send the code. Please try again." };
+      console.error("phone verification record failed", { code: error.code, message: error.message });
+      return { ok: false as const, error: "Unable to prepare verification. Please try again." };
     }
 
-    const mode = rt.resolveMode();
     if (mode === "real") {
-      const sent = await rt.exotelSendSms({
-        to: phone,
-        body: `${code} is your HeartCare verification code. It expires in 10 minutes.`,
-      });
-      if (!sent) return { ok: false as const, error: "Could not send the SMS. Please try again." };
+      try {
+        const sent = await rt.exotelSendSms({
+          to: phone,
+          body: `${code} is your HeartCare verification code. It expires in 10 minutes.`,
+        });
+        if (!sent) throw new Error("provider_rejected_sms");
+      } catch (error) {
+        console.error("phone verification provider failed", error instanceof Error ? error.message : "unknown error");
+        await context.supabase.from("phone_verifications").delete().eq("user_id", context.userId);
+        return { ok: false as const, error: "Unable to send verification code. Please check your mobile number and try again." };
+      }
       return { ok: true as const, mode, phone: rt.maskPhone(phone), testCode: null };
     }
     // TEST MODE: no SMS is sent — the code is returned for local testing only.
@@ -85,8 +103,8 @@ export const confirmPhoneVerification = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const rt = await import("./heartcare-runtime.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await privateSchema(supabaseAdmin)
+    const { data: row } = await context.supabase
+      .from("phone_verifications")
       .from("phone_otps")
       .select("phone_e164, code_hash, attempts, expires_at")
       .eq("user_id", context.userId)
@@ -100,19 +118,22 @@ export const confirmPhoneVerification = createServerFn({ method: "POST" })
 
     const hash = await rt.hmacSha256Hex(context.userId, data.code);
     if (!rt.timingSafeEqualHex(hash, row.code_hash)) {
-      await privateSchema(supabaseAdmin)
-      .from("phone_otps")
+      await context.supabase
+        .from("phone_verifications")
         .update({ attempts: row.attempts + 1 })
         .eq("user_id", context.userId);
       return { ok: false as const, error: "That code is not correct." };
     }
 
-    await supabaseAdmin
+    const { error: profileError } = await context.supabase
       .from("profiles")
       .update({ phone: row.phone_e164, phone_verified: true, phone_verified_at: new Date().toISOString() })
       .eq("id", context.userId);
-    await privateSchema(supabaseAdmin)
-      .from("phone_otps").delete().eq("user_id", context.userId);
+    if (profileError) {
+      console.error("phone verification profile update failed", { code: profileError.code, message: profileError.message });
+      return { ok: false as const, error: "Your number could not be verified. Please try again." };
+    }
+    await context.supabase.from("phone_verifications").delete().eq("user_id", context.userId);
 
     return { ok: true as const, phone: rt.maskPhone(row.phone_e164) };
   });
