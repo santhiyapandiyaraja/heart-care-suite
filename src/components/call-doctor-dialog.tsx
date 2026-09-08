@@ -97,6 +97,7 @@ export function CallDoctorDialog({
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState("");
   const [testCode, setTestCode] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
 
   const getContext = useServerFn(getConsultationContext);
   const requestOtp = useServerFn(requestPhoneVerification);
@@ -113,6 +114,12 @@ export function CallDoctorDialog({
   }, []);
 
   useEffect(() => stopPolling, [stopPolling]);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setInterval(() => setResendIn((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [resendIn]);
 
   useEffect(() => {
     if (!open || !user) return;
@@ -140,24 +147,36 @@ export function CallDoctorDialog({
   const price = doctor ? (minutes === 15 ? doctor.fee_call_15_inr : doctor.fee_call_30_inr) : null;
 
   const sendOtp = async () => {
+    if (resendIn > 0) return;
     setBusy(true);
-    const res = await requestOtp({ data: { phone: phoneInput } });
-    setBusy(false);
-    if (!res.ok) return toast.error(res.error);
-    setCodeSent(true);
-    setTestCode(res.testCode);
-    setMaskedPhone(res.phone);
-    toast.success(res.testCode ? "Test mode: use the code shown below." : "Verification code sent by SMS.");
+    try {
+      const res = await requestOtp({ data: { phone: phoneInput } });
+      if (!res.ok) return toast.error(res.error);
+      setCodeSent(true);
+      setResendIn(30);
+      setTestCode(res.testCode);
+      setMaskedPhone(res.phone);
+      toast.success(res.testCode ? "Test mode: use the code shown below." : "Verification code sent by SMS.");
+    } catch {
+      toast.error("Verification service is temporarily unavailable. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submitOtp = async () => {
     setBusy(true);
-    const res = await confirmOtp({ data: { code } });
-    setBusy(false);
-    if (!res.ok) return toast.error(res.error);
-    setMaskedPhone(res.phone);
-    setStep("choose");
-    toast.success("Phone number verified.");
+    try {
+      const res = await confirmOtp({ data: { code } });
+      if (!res.ok) return toast.error(res.error);
+      setMaskedPhone(res.phone);
+      setStep("choose");
+      toast.success("Phone number verified.");
+    } catch {
+      toast.error("Verification service is temporarily unavailable. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const beginPolling = useCallback(
@@ -314,6 +333,15 @@ export function CallDoctorDialog({
                 <Button onClick={submitOtp} disabled={busy || code.length !== 6} className="w-full gap-1.5">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                   Verify number
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={sendOtp}
+                  disabled={busy || resendIn > 0}
+                  className="w-full text-xs"
+                >
+                  {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend verification code"}
                 </Button>
               </div>
             )}

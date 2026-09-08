@@ -47,6 +47,7 @@ export type RuntimeMode = "test" | "real";
 export function resolveMode(): RuntimeMode {
   const forced = (process.env["HEARTCARE_MODE"] ?? "").trim().toLowerCase();
   if (forced === "test") return "test";
+  if (forced === "real") return "real";
   return readRazorpayConfig() && readExotelConfig() ? "real" : "test";
 }
 
@@ -117,6 +118,7 @@ export async function createRazorpayOrder(opts: {
       notes: opts.notes,
       payment_capture: 1,
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) {
     console.error("razorpay order failed", res.status, await res.text());
@@ -170,6 +172,7 @@ export async function exotelConnectCall(opts: {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body,
+    signal: AbortSignal.timeout(15_000),
   });
   const text = await res.text();
   if (!res.ok) {
@@ -189,6 +192,7 @@ export async function exotelSendSms(opts: { to: string; body: string }): Promise
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ From: cfg.callerId, To: opts.to, Body: opts.body }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) console.error("exotel sms failed", res.status, await res.text());
   return res.ok;
