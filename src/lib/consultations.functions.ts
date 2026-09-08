@@ -105,7 +105,6 @@ export const confirmPhoneVerification = createServerFn({ method: "POST" })
     const rt = await import("./heartcare-runtime.server");
     const { data: row } = await context.supabase
       .from("phone_verifications")
-      .from("phone_otps")
       .select("phone_e164, code_hash, attempts, expires_at")
       .eq("user_id", context.userId)
       .maybeSingle();
