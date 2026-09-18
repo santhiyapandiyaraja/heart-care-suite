@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CreditCard, Phone, ShieldCheck, Copy, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +12,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { buildUpiLink, newPaymentRef, upiQrImage, type ClinicDoctor } from "@/lib/clinic-team";
+import { createAppointmentOrder, verifyAppointmentPayment } from "@/lib/consultations.functions";
+import { loadRazorpay } from "@/lib/razorpay";
 
 export function ConsultationDialog({
   doctor,
@@ -28,6 +31,10 @@ export function ConsultationDialog({
   const [risk, setRisk] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
+  const [doctorPhone, setDoctorPhone] = useState<string | null>(null);
+
+  const createOrder = useServerFn(createAppointmentOrder);
+  const verifyPayment = useServerFn(verifyAppointmentPayment);
 
   useEffect(() => {
     if (!open || !user) return;
@@ -39,6 +46,8 @@ export function ConsultationDialog({
         if (data?.phone) setPhone(data.phone);
         if (data?.full_name) setName(data.full_name);
       });
+    supabase.from("doctors").select("phone_e164").eq("slug", doctor.slug).maybeSingle()
+      .then(({ data }) => setDoctorPhone(data?.phone_e164 ?? null));
   }, [open, user]);
 
   const note = `HeartCare consult ${doctor.name}`;
@@ -58,32 +67,56 @@ export function ConsultationDialog({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const record = async (status: "pending" | "paid") => {
+  const startPayment = async () => {
     if (!user) {
       toast.error("Please sign in to book a consultation");
       return;
     }
     setSaving(true);
-    const { error } = await supabase.from("consultations").insert({
-      patient_id: user.id,
-      patient_name: name || user.email || null,
-      patient_phone: phone || null,
-      doctor_slug: doctor.slug,
-      doctor_name: doctor.name,
-      doctor_phone: doctor.phone,
-      amount_inr: doctor.feeInr,
-      status,
-      payment_ref: status === "paid" ? txn || ref : ref,
-      payment_method: "upi",
-      risk_level: risk,
+    const order = await createOrder({
+      data: { doctorSlug: doctor.slug, patientName: name || user.email || undefined, patientPhone: phone || undefined },
     });
-    setSaving(false);
-    if (error) {
-      toast.error("Could not save the booking. Please try again.");
+    if (!order.ok) {
+      setSaving(false);
+      toast.error(order.error);
       return;
     }
-    toast.success(status === "paid" ? "Payment recorded — the doctor will call you shortly." : "Booking saved as pending payment.");
-    setOpen(false);
+
+    const Razorpay = await loadRazorpay();
+    if (!Razorpay) {
+      setSaving(false);
+      toast.error("Could not load the payment window. Check your connection.");
+      return;
+    }
+
+    const finish = async (paymentId?: string, signature?: string, cancelled?: boolean) => {
+      const verified = await verifyPayment({
+        data: {
+          consultationId: order.sessionId,
+          ...(paymentId ? { paymentId } : {}),
+          ...(signature ? { signature } : {}),
+          ...(cancelled ? { cancelled } : {}),
+        },
+      });
+      setSaving(false);
+      if (!verified.ok) {
+        toast.error(verified.error);
+        return;
+      }
+      toast.success("Payment successful — appointment confirmed.");
+      setOpen(false);
+    };
+
+    new Razorpay({
+      key: order.checkoutKeyId,
+      amount: order.amountInr * 100,
+      currency: "INR",
+      name: "HeartCare",
+      description: `Consultation with ${order.doctorName}`,
+      order_id: order.orderId,
+      handler: (payment) => void finish(payment.razorpay_payment_id, payment.razorpay_signature),
+      modal: { ondismiss: () => void finish(undefined, undefined, true) },
+    }).open();
   };
 
   return (
@@ -129,8 +162,13 @@ export function ConsultationDialog({
             </Button>
           </div>
           <div className="grid w-full grid-cols-2 gap-2">
-            <Button asChild className="gap-1.5"><a href={upiGpay}>Pay with GPay</a></Button>
-            <Button asChild variant="outline" className="gap-1.5"><a href={upiAny}>Other UPI app</a></Button>
+            <Button onClick={startPayment} disabled={saving} className="gap-1.5">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+              Pay with GPay
+            </Button>
+            <Button onClick={startPayment} disabled={saving} variant="outline" className="gap-1.5">
+              Other UPI app
+            </Button>
           </div>
           <p className="text-center text-xs text-muted-foreground">
             Reference <span className="font-mono">{ref}</span>. On desktop, scan the QR with Google Pay on your phone.
@@ -142,26 +180,32 @@ export function ConsultationDialog({
             <Label htmlFor="c-phone">Your phone (so the doctor can call you)</Label>
             <Input id="c-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91…" />
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="c-txn">UPI transaction ID (after paying)</Label>
-            <Input id="c-txn" value={txn} onChange={(e) => setTxn(e.target.value)} placeholder="e.g. 4321987654321" />
-          </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Button onClick={() => record("paid")} disabled={saving} className="gap-1.5">
+          <Button onClick={startPayment} disabled={saving} className="gap-1.5">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-            I've paid — confirm booking
+            Pay securely with Razorpay
           </Button>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" onClick={() => record("pending")} disabled={saving}>Pay later</Button>
-            <Button asChild variant="outline" className="gap-1.5">
-              <a href={`tel:${doctor.phone}`}><Phone className="h-4 w-4" /> Call now</a>
+            <Button variant="outline" onClick={() => toast.info("Payment is required to confirm an appointment.")} disabled={saving}>Pay later</Button>
+            <Button
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => {
+                if (!doctorPhone) {
+                  toast.error("Doctor phone number is not available.");
+                  return;
+                }
+                window.location.href = `tel:${doctorPhone}`;
+              }}
+            >
+              <Phone className="h-4 w-4" /> Call now
             </Button>
           </div>
         </div>
         <p className="text-center text-[11px] text-muted-foreground">
-          Payments go directly to the clinician's UPI account. HeartCare never stores your card or bank details.
+          Razorpay securely processes the payment. HeartCare never stores your card or bank details.
         </p>
       </DialogContent>
     </Dialog>
