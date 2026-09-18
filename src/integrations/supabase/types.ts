@@ -98,6 +98,7 @@ export type Database = {
         Row: {
           amount_inr: number
           created_at: string
+          doctor_id: string | null
           doctor_name: string
           doctor_phone: string | null
           doctor_slug: string
@@ -106,8 +107,12 @@ export type Database = {
           patient_id: string
           patient_name: string | null
           patient_phone: string | null
+          payment_id: string | null
           payment_method: string
+          payment_order_id: string | null
           payment_ref: string | null
+          payment_status: string
+          payment_verified_at: string | null
           risk_level: string | null
           status: string
           updated_at: string
@@ -115,6 +120,7 @@ export type Database = {
         Insert: {
           amount_inr?: number
           created_at?: string
+          doctor_id?: string | null
           doctor_name: string
           doctor_phone?: string | null
           doctor_slug: string
@@ -123,8 +129,12 @@ export type Database = {
           patient_id: string
           patient_name?: string | null
           patient_phone?: string | null
+          payment_id?: string | null
           payment_method?: string
+          payment_order_id?: string | null
           payment_ref?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
           risk_level?: string | null
           status?: string
           updated_at?: string
@@ -132,6 +142,7 @@ export type Database = {
         Update: {
           amount_inr?: number
           created_at?: string
+          doctor_id?: string | null
           doctor_name?: string
           doctor_phone?: string | null
           doctor_slug?: string
@@ -140,13 +151,25 @@ export type Database = {
           patient_id?: string
           patient_name?: string | null
           patient_phone?: string | null
+          payment_id?: string | null
           payment_method?: string
+          payment_order_id?: string | null
           payment_ref?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
           risk_level?: string | null
           status?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "consultations_doctor_id_fkey"
+            columns: ["doctor_id"]
+            isOneToOne: false
+            referencedRelation: "doctors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       doctors: {
         Row: {
