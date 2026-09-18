@@ -8,6 +8,13 @@
       "when": 1789723462612,
       "tag": "0000_add_razorpay_appointment_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1789723533131,
+      "tag": "0001_add_public_doctor_phone_field",
+      "breakpoints": true
     }
   ]
 }

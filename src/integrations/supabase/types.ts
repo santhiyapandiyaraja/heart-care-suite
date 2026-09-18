@@ -182,6 +182,7 @@ export type Database = {
           fee_call_30_inr: number
           id: string
           name: string
+          phone_e164: string | null
           phone_verified: boolean
           rating: number
           role: string
@@ -199,6 +200,7 @@ export type Database = {
           fee_call_30_inr?: number
           id?: string
           name: string
+          phone_e164?: string | null
           phone_verified?: boolean
           rating?: number
           role?: string
@@ -216,6 +218,7 @@ export type Database = {
           fee_call_30_inr?: number
           id?: string
           name?: string
+          phone_e164?: string | null
           phone_verified?: boolean
           rating?: number
           role?: string
