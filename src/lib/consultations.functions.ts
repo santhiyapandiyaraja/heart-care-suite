@@ -304,6 +304,158 @@ export const verifyConsultationPayment = createServerFn({ method: "POST" })
     return { ok: true as const, sessionId: session.id };
   });
 
+/* ------------------------------------------------------------------ */
+/* Appointment payment                                                 */
+/* ------------------------------------------------------------------ */
+
+export const createAppointmentOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { doctorSlug: string; patientName?: string; patientPhone?: string }) =>
+    z
+      .object({
+        doctorSlug: z.string().trim().min(2).max(80),
+        patientName: z.string().trim().max(120).optional(),
+        patientPhone: z.string().trim().max(30).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const rt = await import("./heartcare-runtime.server");
+    if (!rt.readRazorpayConfig()) {
+      return { ok: false as const, error: "Razorpay payment is not configured yet." };
+    }
+
+    const { data: doctor } = await context.supabase
+      .from("doctors")
+      .select("id, slug, name, fee_appointment_inr, active")
+      .eq("slug", data.doctorSlug)
+      .maybeSingle();
+    if (!doctor || !doctor.active) {
+      return { ok: false as const, error: "That doctor is not available right now." };
+    }
+
+    const { data: profile } = await context.supabase
+      .from("profiles")
+      .select("full_name, phone")
+      .eq("id", context.userId)
+      .maybeSingle();
+    const { data: latestPrediction } = await context.supabase
+      .from("predictions")
+      .select("risk_level")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const order = await rt.createRazorpayOrder({
+      amountInr: doctor.fee_appointment_inr,
+      receipt: `hc_appt_${Date.now().toString(36)}`,
+      notes: { doctor: doctor.name, type: "appointment" },
+    });
+
+    const { data: consultation, error } = await context.supabase
+      .from("consultations")
+      .insert({
+        patient_id: context.userId,
+        patient_name: data.patientName || profile?.full_name || context.claims.email || null,
+        patient_phone: data.patientPhone || profile?.phone || null,
+        doctor_id: doctor.id,
+        doctor_slug: doctor.slug,
+        doctor_name: doctor.name,
+        amount_inr: doctor.fee_appointment_inr,
+        status: "pending",
+        payment_method: "razorpay",
+        payment_order_id: order.id,
+        payment_status: "created",
+        risk_level: latestPrediction?.risk_level ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (error || !consultation) {
+      console.error("appointment insert failed", error);
+      return { ok: false as const, error: "Could not start the payment. Please try again." };
+    }
+
+    return {
+      ok: true as const,
+      sessionId: consultation.id,
+      orderId: order.id,
+      amountInr: doctor.fee_appointment_inr,
+      doctorName: doctor.name,
+      checkoutKeyId: order.keyId,
+    };
+  });
+
+export const verifyAppointmentPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: { consultationId: string; paymentId?: string; signature?: string; cancelled?: boolean }) =>
+      z
+        .object({
+          consultationId: Uuid,
+          paymentId: z.string().trim().min(3).max(120).optional(),
+          signature: z.string().trim().min(16).max(256).optional(),
+          cancelled: z.boolean().optional(),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const rt = await import("./heartcare-runtime.server");
+    const { data: consultation } = await context.supabase
+      .from("consultations")
+      .select("id, patient_id, payment_order_id, payment_status")
+      .eq("id", data.consultationId)
+      .maybeSingle();
+
+    if (!consultation || consultation.patient_id !== context.userId) {
+      return { ok: false as const, error: "Appointment not found." };
+    }
+    if (consultation.payment_status === "success") {
+      return { ok: true as const };
+    }
+    if (data.cancelled) {
+      await context.supabase
+        .from("consultations")
+        .update({ payment_status: "cancelled", status: "cancelled" })
+        .eq("id", consultation.id);
+      return { ok: false as const, error: "Payment cancelled." };
+    }
+    if (!data.paymentId || !data.signature || !consultation.payment_order_id) {
+      return { ok: false as const, error: "Payment could not be verified." };
+    }
+
+    const valid = await rt.verifyRazorpaySignature({
+      orderId: consultation.payment_order_id,
+      paymentId: data.paymentId,
+      signature: data.signature,
+    });
+    if (!valid) {
+      await context.supabase
+        .from("consultations")
+        .update({ payment_status: "failed", status: "failed" })
+        .eq("id", consultation.id);
+      return { ok: false as const, error: "Payment verification failed. Please try again." };
+    }
+
+    const { error } = await context.supabase
+      .from("consultations")
+      .update({
+        payment_id: data.paymentId,
+        payment_ref: data.paymentId,
+        payment_status: "success",
+        payment_verified_at: new Date().toISOString(),
+        status: "confirmed",
+      })
+      .eq("id", consultation.id);
+    if (error) {
+      console.error("appointment payment update failed", error);
+      return { ok: false as const, error: "Payment was received but could not be confirmed. Please contact support." };
+    }
+
+    return { ok: true as const };
+  });
+
 export const startConsultationCall = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { sessionId: string }) => z.object({ sessionId: Uuid }).parse(input))
