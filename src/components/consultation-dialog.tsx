@@ -25,7 +25,6 @@ export function ConsultationDialog({
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [ref] = useState(() => newPaymentRef());
-  const [txn, setTxn] = useState("");
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [risk, setRisk] = useState<string | null>(null);
@@ -73,50 +72,54 @@ export function ConsultationDialog({
       return;
     }
     setSaving(true);
-    const order = await createOrder({
-      data: { doctorSlug: doctor.slug, patientName: name || user.email || undefined, patientPhone: phone || undefined },
-    });
-    if (!order.ok) {
-      setSaving(false);
-      toast.error(order.error);
-      return;
-    }
-
-    const Razorpay = await loadRazorpay();
-    if (!Razorpay) {
-      setSaving(false);
-      toast.error("Could not load the payment window. Check your connection.");
-      return;
-    }
-
-    const finish = async (paymentId?: string, signature?: string, cancelled?: boolean) => {
-      const verified = await verifyPayment({
-        data: {
-          consultationId: order.sessionId,
-          ...(paymentId ? { paymentId } : {}),
-          ...(signature ? { signature } : {}),
-          ...(cancelled ? { cancelled } : {}),
-        },
+    try {
+      const order = await createOrder({
+        data: { doctorSlug: doctor.slug, patientName: name || user.email || undefined, patientPhone: phone || undefined },
       });
-      setSaving(false);
-      if (!verified.ok) {
-        toast.error(verified.error);
+      if (!order.ok) {
+        toast.error(order.error);
         return;
       }
-      toast.success("Payment successful — appointment confirmed.");
-      setOpen(false);
-    };
 
-    new Razorpay({
-      key: order.checkoutKeyId,
-      amount: order.amountInr * 100,
-      currency: "INR",
-      name: "HeartCare",
-      description: `Consultation with ${order.doctorName}`,
-      order_id: order.orderId,
-      handler: (payment) => void finish(payment.razorpay_payment_id, payment.razorpay_signature),
-      modal: { ondismiss: () => void finish(undefined, undefined, true) },
-    }).open();
+      const Razorpay = await loadRazorpay();
+      if (!Razorpay) {
+        toast.error("Could not load the payment window. Check your connection.");
+        return;
+      }
+
+      const finish = async (paymentId?: string, signature?: string, cancelled?: boolean) => {
+        const verified = await verifyPayment({
+          data: {
+            consultationId: order.sessionId,
+            ...(paymentId ? { paymentId } : {}),
+            ...(signature ? { signature } : {}),
+            ...(cancelled ? { cancelled } : {}),
+          },
+        });
+        setSaving(false);
+        if (!verified.ok) {
+          toast.error(verified.error);
+          return;
+        }
+        toast.success("Payment successful — appointment confirmed.");
+        setOpen(false);
+      };
+
+      new Razorpay({
+        key: order.checkoutKeyId,
+        amount: order.amountInr * 100,
+        currency: "INR",
+        name: "HeartCare",
+        description: `Consultation with ${order.doctorName}`,
+        order_id: order.orderId,
+        handler: (payment) => void finish(payment.razorpay_payment_id, payment.razorpay_signature),
+        modal: { ondismiss: () => void finish(undefined, undefined, true) },
+      }).open();
+    } catch {
+      toast.error("Payment could not be started. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -132,7 +135,7 @@ export function ConsultationDialog({
         <DialogHeader>
           <DialogTitle>Consultation with {doctor.name}</DialogTitle>
           <DialogDescription>
-            {doctor.role} · {doctor.city} · Pay the consultation fee securely over UPI.
+            {doctor.role} · {doctor.city} · Pay the consultation fee securely with Razorpay.
           </DialogDescription>
         </DialogHeader>
 
@@ -171,7 +174,7 @@ export function ConsultationDialog({
             </Button>
           </div>
           <p className="text-center text-xs text-muted-foreground">
-            Reference <span className="font-mono">{ref}</span>. On desktop, scan the QR with Google Pay on your phone.
+            QR payment remains available as a fallback. Online payment is verified through Razorpay.
           </p>
         </div>
 
