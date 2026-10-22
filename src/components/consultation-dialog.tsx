@@ -25,7 +25,6 @@ export function ConsultationDialog({
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [ref] = useState(() => newPaymentRef());
-  const [txn, setTxn] = useState("");
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [risk, setRisk] = useState<string | null>(null);
