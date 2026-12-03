@@ -12,6 +12,18 @@ import {
   findNearbyFacilities, logEmergencyEvent, notifyNearbyFacility, type NearbyFacility,
 } from "@/lib/emergency.functions";
 
+function directionsUrl(
+  facility: NearbyFacility,
+  origin: { latitude: number; longitude: number } | null,
+) {
+  const params = new URLSearchParams({
+    api: "1",
+    destination: `${facility.latitude},${facility.longitude}`,
+  });
+  if (origin) params.set("origin", `${origin.latitude},${origin.longitude}`);
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
 export function EmergencyAssistance() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -34,18 +46,30 @@ export function EmergencyAssistance() {
         const latitude = Number(pos.coords.latitude.toFixed(6));
         const longitude = Number(pos.coords.longitude.toFixed(6));
         setCoords({ latitude, longitude });
-        const res = await findNearby({ data: { latitude, longitude } });
-        setLoading(false);
-        if (!res.ok) return toast.error(res.error ?? "Could not load nearby hospitals.");
-        setFacilities(res.facilities);
-        if (res.facilities.length === 0) toast.info("No hospitals found within 8 km.");
+        try {
+          const res = await findNearby({ data: { latitude, longitude } });
+          if (!res.ok) {
+            toast.error(res.error ?? "Could not load nearby hospital listings right now.");
+            return;
+          }
+          setFacilities(res.facilities);
+          if (res.facilities.length === 0) {
+            toast.info("No nearby heart-care or emergency hospitals were found within 8 km.");
+          }
+        } catch {
+          toast.error("Could not load nearby hospital listings from OpenStreetMap right now.");
+        } finally {
+          setLoading(false);
+        }
       },
       (err) => {
         setLoading(false);
         toast.error(
           err.code === err.PERMISSION_DENIED
             ? "Allow location access so we can find hospitals near you."
-            : "Could not read your location. Please try again.",
+            : err.code === err.POSITION_UNAVAILABLE
+              ? "Your current location is unavailable. Check your device location and try again."
+              : "Location request timed out. Please try again.",
         );
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
@@ -136,7 +160,10 @@ export function EmergencyAssistance() {
                       <div className="font-semibold">{f.name}</div>
                       <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                         <MapPin className="h-3 w-3" /> {f.distanceKm} km away
-                        {f.address ? ` · ${f.address}` : ""}
+                        {` · ${f.address ?? "Address not listed"}`}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {f.phone ? `Phone: ${f.phone}` : "Phone number not listed"}
                       </div>
                     </div>
                     <Badge variant="secondary" className="shrink-0 text-xs">{f.kind}</Badge>
@@ -144,7 +171,7 @@ export function EmergencyAssistance() {
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <Button asChild size="sm" variant="outline" className="gap-1">
                       <a
-                        href={`https://www.openstreetmap.org/directions?to=${f.latitude},${f.longitude}`}
+                        href={directionsUrl(f, coords)}
                         target="_blank"
                         rel="noreferrer"
                       >

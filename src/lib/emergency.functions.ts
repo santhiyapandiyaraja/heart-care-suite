@@ -38,6 +38,48 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
+export type NearbyFacilityPriority = "cardiac" | "emergency" | "other";
+
+export function classifyNearbyFacility(tags: Record<string, string>): NearbyFacilityPriority {
+  const specialtyDetails = Object.entries(tags)
+    .filter(([key]) => /special|department|service|description|name/i.test(key))
+    .map(([, value]) => value)
+    .join(" ")
+    .toLowerCase();
+
+  if (/cardiolog|cardiac|heart|coronary|cardiothoracic/.test(specialtyDetails)) {
+    return "cardiac";
+  }
+
+  const emergencyDetails = [
+    tags.emergency,
+    tags["emergency:department"],
+    tags["healthcare:emergency"],
+    tags["emergency_service"],
+  ];
+  if (
+    emergencyDetails.some((value) => {
+      const normalized = value?.trim().toLowerCase();
+      return normalized !== undefined && normalized !== "" && !["no", "none", "false", "0"].includes(normalized);
+    })
+  ) {
+    return "emergency";
+  }
+
+  return "other";
+}
+
+export function prioritizeNearbyFacilities<T extends { distanceKm: number; priority: NearbyFacilityPriority }>(
+  facilities: T[],
+): T[] {
+  const cardiacFacilities = facilities.filter((facility) => facility.priority === "cardiac");
+  const prioritized = cardiacFacilities.length
+    ? cardiacFacilities
+    : facilities.filter((facility) => facility.priority === "emergency");
+
+  return [...prioritized].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 12);
+}
+
 /** Real nearby hospitals from OpenStreetMap (Overpass). No API key required. */
 export const findNearbyFacilities = createServerFn({ method: "POST" })
   .inputValidator((input: { latitude: number; longitude: number; radiusMeters?: number }) =>
@@ -46,9 +88,9 @@ export const findNearbyFacilities = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: boolean; facilities: NearbyFacility[]; error?: string }> => {
     const radius = data.radiusMeters ?? 8000;
     const query = `[out:json][timeout:20];(
-      node["amenity"~"^(hospital|clinic)$"](around:${radius},${data.latitude},${data.longitude});
-      way["amenity"~"^(hospital|clinic)$"](around:${radius},${data.latitude},${data.longitude});
-    );out center 40;`;
+      nwr["amenity"~"^(hospital|clinic|doctors)$"](around:${radius},${data.latitude},${data.longitude});
+      nwr["healthcare"~"^(hospital|clinic|doctor|centre|specialist|emergency)$"](around:${radius},${data.latitude},${data.longitude});
+    );out center 80;`;
 
     try {
       const res = await fetch("https://overpass-api.de/api/interpreter", {
@@ -60,34 +102,42 @@ export const findNearbyFacilities = createServerFn({ method: "POST" })
       const json = (await res.json()) as { elements?: OverpassElement[] };
       const origin = { lat: data.latitude, lon: data.longitude };
 
-      const facilities = (json.elements ?? [])
-        .map((el): NearbyFacility | null => {
+      const candidates = (json.elements ?? [])
+        .map((el): (NearbyFacility & { priority: NearbyFacilityPriority }) | null => {
           const lat = el.lat ?? el.center?.lat;
           const lon = el.lon ?? el.center?.lon;
           if (lat === undefined || lon === undefined) return null;
           const tags = el.tags ?? {};
-          const address = [tags["addr:housenumber"], tags["addr:street"], tags["addr:city"]]
+          const address = [
+            tags["addr:full"],
+            [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" "),
+            tags["addr:suburb"],
+            tags["addr:city"] ?? tags["addr:town"] ?? tags["addr:village"],
+            tags["addr:state"],
+            tags["addr:postcode"],
+          ]
             .filter(Boolean)
-            .join(" ");
+            .join(", ");
           return {
             id: `${el.type}/${el.id}`,
             name: tags["name"] ?? "Unnamed medical facility",
-            kind: tags["amenity"] === "clinic" ? "Clinic" : "Hospital",
+            kind: tags["amenity"] === "clinic" || tags["healthcare"] === "clinic" ? "Clinic" : "Hospital",
             phone: tags["phone"] ?? tags["contact:phone"] ?? tags["emergency:phone"] ?? null,
             distanceKm: haversineKm(origin, { lat, lon }),
             latitude: lat,
             longitude: lon,
             address: address || null,
+            priority: classifyNearbyFacility(tags),
           };
         })
-        .filter((f): f is NearbyFacility => f !== null)
-        .sort((a, b) => a.distanceKm - b.distanceKm)
-        .slice(0, 12);
+        .filter((facility): facility is NearbyFacility & { priority: NearbyFacilityPriority } => facility !== null);
+
+      const facilities = prioritizeNearbyFacilities(candidates).map(({ priority: _priority, ...facility }) => facility);
 
       return { ok: true, facilities };
     } catch (err) {
       console.error("overpass lookup failed", err);
-      return { ok: false, facilities: [], error: "Could not load nearby hospitals right now." };
+      return { ok: false, facilities: [], error: "Could not load nearby hospital listings from OpenStreetMap right now." };
     }
   });
 
