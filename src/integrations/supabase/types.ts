@@ -38,6 +38,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_inr: number
           call_duration_seconds?: number | null
@@ -117,6 +118,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_inr?: number
           created_at?: string
@@ -190,6 +192,7 @@ export type Database = {
           tags: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           city?: string | null
@@ -244,6 +247,7 @@ export type Database = {
           patient_id: string
           resolved_at: string | null
         }
+        ComputedFields: never
         Insert: {
           contact_status?: string
           created_at?: string
@@ -286,6 +290,7 @@ export type Database = {
           phone_e164: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           code_hash: string
@@ -331,6 +336,7 @@ export type Database = {
           trestbps: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           age: number
           ca: number
@@ -399,6 +405,7 @@ export type Database = {
           phone_verified_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           avatar_url?: string | null
@@ -442,6 +449,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
