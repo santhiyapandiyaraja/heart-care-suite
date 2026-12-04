@@ -54,6 +54,7 @@ export function classifyNearbyFacility(tags: Record<string, string>): NearbyFaci
   const emergencyDetails = [
     tags.emergency,
     tags["emergency:department"],
+    tags["emergency:phone"],
     tags["healthcare:emergency"],
     tags["emergency_service"],
   ];
@@ -95,7 +96,11 @@ export const findNearbyFacilities = createServerFn({ method: "POST" })
     try {
       const res = await fetch("https://overpass-api.de/api/interpreter", {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          accept: "application/json",
+          "user-agent": "HeartCare hospital search",
+        },
         body: new URLSearchParams({ data: query }),
       });
       if (!res.ok) throw new Error(`overpass ${res.status}`);

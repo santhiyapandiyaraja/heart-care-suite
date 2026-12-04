@@ -13,6 +13,11 @@ describe("nearby hospital prioritization", () => {
     assert.equal(classifyNearbyFacility({ speciality: "heart treatment" }), "cardiac");
   });
 
+  it("recognizes hospitals that list emergency services", () => {
+    assert.equal(classifyNearbyFacility({ emergency: "yes" }), "emergency");
+    assert.equal(classifyNearbyFacility({ "emergency:phone": "+1 555 0100" }), "emergency");
+  });
+
   it("shows nearest heart-specialized hospitals ahead of general emergency hospitals", () => {
     const facilities = [
       { id: "emergency", distanceKm: 0.4, priority: "emergency" as NearbyFacilityPriority },
